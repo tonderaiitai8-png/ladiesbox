@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { encryptionService } from "./encryption";
+import { encryptionService, hashString } from "./encryption";
 import { saveEncrypted } from "./storage";
 
 export function Onboarding({ onComplete }: { onComplete: () => void }) {
@@ -28,19 +28,13 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
     }
     await saveEncrypted("settings", {
       id: "settings",
-      passphraseHash: await hash(passphrase),
+      passphraseHash: await hashString(passphrase),
       pin: pin || undefined,
       decoyMode: decoy,
       onboardingComplete: true,
     });
     setStep("done");
     setTimeout(onComplete, 600);
-  }
-
-  async function hash(str: string) {
-    const enc = new TextEncoder().encode(str);
-    const buf = await crypto.subtle.digest("SHA-256", enc);
-    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
   }
 
   if (step === "done") {

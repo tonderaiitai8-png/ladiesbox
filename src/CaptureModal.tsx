@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { toast } from "sonner";
 import { saveEncrypted } from "./local/storage";
 import { encryptionService } from "./local/encryption";
 import { v4 as uuidv4 } from "uuid";
@@ -18,59 +19,86 @@ export function CaptureModal({ open, onClose, onSaved }: { open: boolean; onClos
     e.preventDefault();
     if (!file) return;
     setSaving(true);
-    const arrayBuffer = await file.arrayBuffer();
-    const { cipher } = await encryptionService.encrypt(arrayBuffer);
-    await saveEncrypted("photos", {
-      id: uuidv4(),
-      name: file.name,
-      createdAt: Date.now(),
-      encryptedBlob: cipher,
-      tags: [],
-      faces: [],
-      hash: await hash(arrayBuffer),
-    });
-    setSaving(false);
-    onSaved();
-    onClose();
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const { cipher } = await encryptionService.encrypt(arrayBuffer);
+      const id = uuidv4();
+      await saveEncrypted("photos", {
+        id,
+        _id: id,
+        name: file.name,
+        createdAt: Date.now(),
+        encryptedBlob: cipher,
+        tags: [],
+        faces: [],
+        hash: await hash(arrayBuffer),
+      });
+      toast.success("Photo encrypted and saved locally.");
+      onSaved();
+      onClose();
+    } catch (error) {
+      console.error("Failed to save photo", error);
+      toast.error("Unlock the vault with your passphrase before capturing.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleJournalSave(e: React.FormEvent) {
     e.preventDefault();
     if (!journalText) return;
     setSaving(true);
-    const enc = new TextEncoder().encode(journalText);
-    const { cipher } = await encryptionService.encrypt(enc.buffer);
-    await saveEncrypted("journalEntries", {
-      id: uuidv4(),
-      content: journalText,
-      createdAt: Date.now(),
-      mood: null,
-      stickers: [],
-      hash: await hash(enc.buffer),
-    });
-    setSaving(false);
-    onSaved();
-    onClose();
+    try {
+      const enc = new TextEncoder().encode(journalText);
+      const { cipher } = await encryptionService.encrypt(enc.buffer);
+      const id = uuidv4();
+      await saveEncrypted("journalEntries", {
+        id,
+        _id: id,
+        content: journalText,
+        createdAt: Date.now(),
+        mood: null,
+        stickers: [],
+        hash: await hash(enc.buffer),
+      });
+      toast.success("Journal entry secured locally.");
+      onSaved();
+      onClose();
+    } catch (error) {
+      console.error("Failed to save journal entry", error);
+      toast.error("Unlock the vault with your passphrase before saving.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleEvidenceImport(e: React.FormEvent) {
     e.preventDefault();
     if (!evidenceFile) return;
     setSaving(true);
-    const arrayBuffer = await evidenceFile.arrayBuffer();
-    const { cipher } = await encryptionService.encrypt(arrayBuffer);
-    await saveEncrypted("evidence", {
-      id: uuidv4(),
-      name: evidenceFile.name,
-      type: evidenceFile.type || "file",
-      createdAt: Date.now(),
-      encryptedBlob: cipher,
-      tamperHash: await hash(arrayBuffer),
-      hidden: false,
-    });
-    setSaving(false);
-    onSaved();
-    onClose();
+    try {
+      const arrayBuffer = await evidenceFile.arrayBuffer();
+      const { cipher } = await encryptionService.encrypt(arrayBuffer);
+      const id = uuidv4();
+      await saveEncrypted("evidence", {
+        id,
+        _id: id,
+        name: evidenceFile.name,
+        type: evidenceFile.type || "file",
+        createdAt: Date.now(),
+        encryptedBlob: cipher,
+        tamperHash: await hash(arrayBuffer),
+        hidden: false,
+      });
+      toast.success("Evidence encrypted and saved locally.");
+      onSaved();
+      onClose();
+    } catch (error) {
+      console.error("Failed to save evidence", error);
+      toast.error("Unlock the vault with your passphrase before capturing.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function hash(buffer: ArrayBuffer) {

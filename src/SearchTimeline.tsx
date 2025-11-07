@@ -1,51 +1,64 @@
-{`import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { PiMagnifyingGlassBold, PiCalendarBlankBold, PiTagBold } from "react-icons/pi";
-import { useQuery } from "convex/react";
-import { api } from "../convex/_generated/api";
+import { useCollection } from "./local/useCollection";
 
 type Chip = { type: "date" | "type" | "tag"; value: string };
 
+type TimelineItem = {
+  _id: string;
+  createdAt: number;
+  name?: string;
+  content?: string;
+  tags?: string[];
+  _type: "photo" | "journal" | "evidence";
+};
+
 export function SearchTimeline() {
-  const photos = useQuery(api.photos.list) || [];
-  const journal = useQuery(api.journalEntries.list) || [];
-  const evidence = useQuery(api.evidence.list) || [];
+  const { data: photos } = useCollection<TimelineItem>("photos");
+  const { data: journal } = useCollection<TimelineItem>("journalEntries");
+  const { data: evidence } = useCollection<TimelineItem>("evidence");
   const [query, setQuery] = useState("");
   const [chips, setChips] = useState<Chip[]>([]);
-  const [results, setResults] = useState<any[]>([]);
-  const [allData, setAllData] = useState<any[]>([]);
+  const [results, setResults] = useState<TimelineItem[]>([]);
 
-  useEffect(() => {
-    setAllData([
-      ...photos.map((p) => ({ ...p, _type: "photo" })),
-      ...journal.map((j) => ({ ...j, _type: "journal" })),
-      ...evidence.map((e) => ({ ...e, _type: "evidence" })),
-    ]);
-  }, [photos, journal, evidence]);
+  const allData = useMemo(
+    () => [
+      ...photos.map((p) => ({ ...p, _type: "photo" as const })),
+      ...journal.map((j) => ({ ...j, _type: "journal" as const })),
+      ...evidence.map((e) => ({ ...e, _type: "evidence" as const })),
+    ],
+    [photos, journal, evidence],
+  );
 
   useEffect(() => {
     let filtered = allData;
     if (query) {
       filtered = filtered.filter((item) =>
-        (item.name || item.content || "").toLowerCase().includes(query.toLowerCase())
+        (item.name || item.content || "").toLowerCase().includes(query.toLowerCase()),
       );
     }
     chips.forEach((chip) => {
       if (chip.type === "type") filtered = filtered.filter((i) => i._type === chip.value);
       if (chip.type === "tag") filtered = filtered.filter((i) => (i.tags || []).includes(chip.value));
       if (chip.type === "date") {
-        filtered = filtered.filter((i) =>
-          new Date(i.createdAt).toLocaleDateString() === chip.value
+        filtered = filtered.filter(
+          (i) => new Date(i.createdAt).toLocaleDateString() === chip.value,
         );
       }
     });
-    filtered.sort((a, b) => b.createdAt - a.createdAt);
+    filtered = [...filtered].sort((a, b) => b.createdAt - a.createdAt);
     setResults(filtered);
   }, [query, chips, allData]);
 
-  // Example tags/types/dates for chips
-  const allTags = Array.from(new Set(allData.flatMap((i) => i.tags || []))).filter(Boolean);
-  const allTypes = ["photo", "journal", "evidence"];
-  const allDates = Array.from(new Set(allData.map((i) => new Date(i.createdAt).toLocaleDateString())));
+  const allTags = useMemo(
+    () => Array.from(new Set(allData.flatMap((i) => i.tags || []))).filter(Boolean),
+    [allData],
+  );
+  const allTypes: Chip["value"][] = ["photo", "journal", "evidence"];
+  const allDates = useMemo(
+    () => Array.from(new Set(allData.map((i) => new Date(i.createdAt).toLocaleDateString()))),
+    [allData],
+  );
 
   function addChip(type: Chip["type"], value: string) {
     if (!chips.some((c) => c.type === type && c.value === value)) {
@@ -111,4 +124,3 @@ export function SearchTimeline() {
     </div>
   );
 }
-`}

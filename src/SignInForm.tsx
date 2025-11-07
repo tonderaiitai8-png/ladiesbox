@@ -1,77 +1,77 @@
 "use client";
-import { useAuthActions } from "@convex-dev/auth/react";
-import { useState } from "react";
+import { FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { encryptionService, hashString } from "./local/encryption";
+import { getById } from "./local/storage";
+import type { SettingsRecord } from "./local/schema";
 
-export function SignInForm() {
-  const { signIn } = useAuthActions();
-  const [flow, setFlow] = useState<"signIn" | "signUp">("signIn");
+type SignInFormProps = {
+  onSignedIn: () => void;
+};
+
+export function SignInForm({ onSignedIn }: SignInFormProps) {
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmitting(true);
+    setError(null);
+
+    const formData = new FormData(event.currentTarget);
+    const password = (formData.get("password") as string | null) ?? "";
+
+    try {
+      const settings = (await getById("settings", "settings")) as SettingsRecord | null;
+      if (!settings || !settings.onboardingComplete) {
+        toast.error("Please complete onboarding before signing in.");
+        setError("Onboarding required before sign in.");
+        return;
+      }
+
+      const hashed = await hashString(password);
+      if (hashed !== settings.passphraseHash) {
+        toast.error("Incorrect passphrase. Try again.");
+        setError("Incorrect passphrase.");
+        return;
+      }
+
+      await encryptionService.setPassphrase(password);
+      toast.success("Vault unlocked locally.");
+      onSignedIn();
+    } catch (err) {
+      console.error(err);
+      toast.error("Unable to sign in locally.");
+      setError("Unexpected error. Check console for details.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
-    <div className="w-full">
-      <form
-        className="flex flex-col gap-form-field"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setSubmitting(true);
-          const formData = new FormData(e.target as HTMLFormElement);
-          formData.set("flow", flow);
-          void signIn("password", formData).catch((error) => {
-            let toastTitle = "";
-            if (error.message.includes("Invalid password")) {
-              toastTitle = "Invalid password. Please try again.";
-            } else {
-              toastTitle =
-                flow === "signIn"
-                  ? "Could not sign in, did you mean to sign up?"
-                  : "Could not sign up, did you mean to sign in?";
-            }
-            toast.error(toastTitle);
-            setSubmitting(false);
-          });
-        }}
-      >
-        <input
-          className="auth-input-field"
-          type="email"
-          name="email"
-          placeholder="Email"
-          required
-        />
+    <div className="w-full max-w-sm mx-auto">
+      <form className="flex flex-col gap-form-field" onSubmit={handleSubmit}>
+        <p className="text-secondary text-sm">
+          Unlock your encrypted vault with the passphrase you set during onboarding.
+        </p>
         <input
           className="auth-input-field"
           type="password"
           name="password"
-          placeholder="Password"
+          placeholder="Passphrase"
+          autoComplete="current-password"
           required
         />
         <button className="auth-button" type="submit" disabled={submitting}>
-          {flow === "signIn" ? "Sign in" : "Sign up"}
+          {submitting ? "Unlocking..." : "Unlock Vault"}
         </button>
-        <div className="text-center text-sm text-secondary">
-          <span>
-            {flow === "signIn"
-              ? "Don't have an account? "
-              : "Already have an account? "}
-          </span>
-          <button
-            type="button"
-            className="text-primary hover:text-primary-hover hover:underline font-medium cursor-pointer"
-            onClick={() => setFlow(flow === "signIn" ? "signUp" : "signIn")}
-          >
-            {flow === "signIn" ? "Sign up instead" : "Sign in instead"}
-          </button>
-        </div>
+        {error && <p className="text-red-500 text-sm text-center">{error}</p>}
       </form>
-      <div className="flex items-center justify-center my-3">
-        <hr className="my-4 grow border-gray-200" />
-        <span className="mx-4 text-secondary">or</span>
-        <hr className="my-4 grow border-gray-200" />
+      <div className="mt-6 text-center text-xs text-secondary">
+        <p>
+          Lost your passphrase? Reset by clearing browser storage for this app. Data cannot be recovered without it.
+        </p>
       </div>
-      <button className="auth-button" onClick={() => void signIn("anonymous")}>
-        Sign in anonymously
-      </button>
     </div>
   );
 }

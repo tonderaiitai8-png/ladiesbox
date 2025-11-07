@@ -2,36 +2,65 @@
  * Local encryption/decryption using WebCrypto.
  * All data is encrypted at rest with a key derived from passphrase or biometrics.
  */
+function ensureSalt(): string {
+  let salt = window.localStorage.getItem("encryption_salt");
+  if (!salt) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    salt = Array.from(bytes).join(",");
+    window.localStorage.setItem("encryption_salt", salt);
+  }
+  return salt;
+}
+
+function parseSalt(raw: string): Uint8Array {
+  const parts = raw.split(",").map((value) => Number.parseInt(value, 10));
+  if (parts.some((value) => Number.isNaN(value))) {
+    window.localStorage.removeItem("encryption_salt");
+    return parseSalt(ensureSalt());
+  }
+  return new Uint8Array(parts);
+}
+
+export async function hashString(value: string): Promise<string> {
+  const encoded = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", encoded);
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 export class EncryptionService {
   private key: CryptoKey | null = null;
 
-  async deriveKey(passphrase: string): Promise<CryptoKey> {
-    const enc = new TextEncoder();
-    const salt = window.localStorage.getItem("encryption_salt") ||
-      (crypto.getRandomValues(new Uint8Array(16)).toString() && window.localStorage.setItem("encryption_salt", crypto.getRandomValues(new Uint8Array(16)).toString()));
-    const keyMaterial = await window.crypto.subtle.importKey(
+  private async deriveKey(passphrase: string): Promise<CryptoKey> {
+    const saltBytes = parseSalt(ensureSalt());
+    const keyMaterial = await crypto.subtle.importKey(
       "raw",
-      enc.encode(passphrase),
+      new TextEncoder().encode(passphrase),
       { name: "PBKDF2" },
       false,
-      ["deriveKey"]
+      ["deriveKey"],
     );
-    return window.crypto.subtle.deriveKey(
+    return crypto.subtle.deriveKey(
       {
         name: "PBKDF2",
-        salt: enc.encode(salt as string),
+        salt: saltBytes,
         iterations: 100_000,
         hash: "SHA-256",
       },
       keyMaterial,
       { name: "AES-GCM", length: 256 },
       false,
-      ["encrypt", "decrypt"]
+      ["encrypt", "decrypt"],
     );
   }
 
   async setPassphrase(passphrase: string) {
     this.key = await this.deriveKey(passphrase);
+  }
+
+  clearKey() {
+    this.key = null;
   }
 
   async encrypt(data: ArrayBuffer): Promise<{ iv: Uint8Array; cipher: ArrayBuffer }> {
@@ -40,7 +69,7 @@ export class EncryptionService {
     const cipher = await crypto.subtle.encrypt(
       { name: "AES-GCM", iv },
       this.key,
-      data
+      data,
     );
     return { iv, cipher };
   }
@@ -50,7 +79,7 @@ export class EncryptionService {
     return crypto.subtle.decrypt(
       { name: "AES-GCM", iv },
       this.key,
-      cipher
+      cipher,
     );
   }
 }

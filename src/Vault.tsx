@@ -1,10 +1,16 @@
-{`import React from "react";
+import React from "react";
 import { PiImageFill } from "react-icons/pi";
-import { useQuery } from "convex/react";
-import { api } from "../convex/_generated/api";
+import { useCollection } from "./local/useCollection";
+
+type Photo = {
+  _id: string;
+  name: string;
+  createdAt: number;
+  encryptedBlob: ArrayBuffer;
+};
 
 export function Vault() {
-  const photos = useQuery(api.photos.list) || [];
+  const { data: photos } = useCollection<Photo>("photos");
 
   return (
     <div className="flex flex-col gap-6">
@@ -30,4 +36,3 @@ export function Vault() {
     </div>
   );
 }
-`}
