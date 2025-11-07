@@ -1,10 +1,17 @@
-{`import React from "react";
+import React from "react";
 import { PiFolderSimpleLockFill } from "react-icons/pi";
-import { useQuery } from "convex/react";
-import { api } from "../convex/_generated/api";
+import { useCollection } from "./local/useCollection";
+
+type Evidence = {
+  _id: string;
+  name: string;
+  type: string;
+  createdAt: number;
+  tamperHash: string;
+};
 
 export function Locker() {
-  const evidence = useQuery(api.evidence.list) || [];
+  const { data: evidence } = useCollection<Evidence>("evidence");
 
   return (
     <div className="flex flex-col gap-6">
@@ -30,4 +37,3 @@ export function Locker() {
     </div>
   );
 }
-`}

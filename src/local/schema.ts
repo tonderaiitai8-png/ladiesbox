@@ -1,46 +1,65 @@
-import { v } from "convex/values";
+export type AlbumRecord = {
+  id: string;
+  name: string;
+  createdAt: number;
+  coverPhotoId?: string;
+  photoIds: string[];
+};
 
-// Convex-style schema, but for local IndexedDB/FS
-export const schema = {
-  albums: {
-    id: v.string(),
-    name: v.string(),
-    createdAt: v.number(),
-    coverPhotoId: v.optional(v.string()),
-    photoIds: v.array(v.string()),
-  },
-  photos: {
-    id: v.string(),
-    albumId: v.optional(v.string()),
-    name: v.string(),
-    tags: v.array(v.string()),
-    faces: v.array(v.string()),
-    createdAt: v.number(),
-    encryptedBlob: v.bytes(),
-    hash: v.string(),
-  },
-  journalEntries: {
-    id: v.string(),
-    content: v.string(), // encrypted rich text (ProseMirror JSON)
-    mood: v.optional(v.string()),
-    stickers: v.optional(v.array(v.string())),
-    createdAt: v.number(),
-    hash: v.string(),
-  },
-  evidence: {
-    id: v.string(),
-    type: v.string(), // file, screenshot, voice, message
-    name: v.string(),
-    encryptedBlob: v.bytes(),
-    createdAt: v.number(),
-    tamperHash: v.string(),
-    hidden: v.boolean(),
-  },
-  settings: {
-    passphraseHash: v.string(),
-    pin: v.optional(v.string()),
-    decoyMode: v.optional(v.boolean()),
-    panicGesture: v.optional(v.string()),
-    onboardingComplete: v.boolean(),
-  },
+export type PhotoRecord = {
+  id: string;
+  _id?: string;
+  albumId?: string;
+  name: string;
+  tags: string[];
+  faces: string[];
+  createdAt: number;
+  encryptedBlob: ArrayBuffer;
+  hash: string;
+};
+
+export type JournalEntryRecord = {
+  id: string;
+  _id?: string;
+  content: string;
+  mood?: string | null;
+  stickers?: string[];
+  createdAt: number;
+  hash: string;
+};
+
+export type EvidenceRecord = {
+  id: string;
+  _id?: string;
+  type: string;
+  name: string;
+  encryptedBlob: ArrayBuffer;
+  createdAt: number;
+  tamperHash: string;
+  hidden: boolean;
+};
+
+export type SettingsRecord = {
+  id: string;
+  passphraseHash: string;
+  pin?: string;
+  decoyMode?: boolean;
+  panicGesture?: string;
+  onboardingComplete: boolean;
+};
+
+export type LocalSchema = {
+  albums: AlbumRecord;
+  photos: PhotoRecord;
+  journalEntries: JournalEntryRecord;
+  evidence: EvidenceRecord;
+  settings: SettingsRecord;
+};
+
+export const schema: { [K in keyof LocalSchema]: true } = {
+  albums: true,
+  photos: true,
+  journalEntries: true,
+  evidence: true,
+  settings: true,
 };

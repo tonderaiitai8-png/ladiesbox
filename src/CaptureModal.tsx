@@ -20,8 +20,10 @@ export function CaptureModal({ open, onClose, onSaved }: { open: boolean; onClos
     setSaving(true);
     const arrayBuffer = await file.arrayBuffer();
     const { cipher } = await encryptionService.encrypt(arrayBuffer);
+    const id = uuidv4();
     await saveEncrypted("photos", {
-      id: uuidv4(),
+      id,
+      _id: id,
       name: file.name,
       createdAt: Date.now(),
       encryptedBlob: cipher,
@@ -40,8 +42,10 @@ export function CaptureModal({ open, onClose, onSaved }: { open: boolean; onClos
     setSaving(true);
     const enc = new TextEncoder().encode(journalText);
     const { cipher } = await encryptionService.encrypt(enc.buffer);
+    const id = uuidv4();
     await saveEncrypted("journalEntries", {
-      id: uuidv4(),
+      id,
+      _id: id,
       content: journalText,
       createdAt: Date.now(),
       mood: null,
@@ -59,8 +63,10 @@ export function CaptureModal({ open, onClose, onSaved }: { open: boolean; onClos
     setSaving(true);
     const arrayBuffer = await evidenceFile.arrayBuffer();
     const { cipher } = await encryptionService.encrypt(arrayBuffer);
+    const id = uuidv4();
     await saveEncrypted("evidence", {
-      id: uuidv4(),
+      id,
+      _id: id,
       name: evidenceFile.name,
       type: evidenceFile.type || "file",
       createdAt: Date.now(),
