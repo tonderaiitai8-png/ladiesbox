@@ -1,17 +1,22 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { PiNotebookFill, PiPlusBold, PiPencilSimple, PiCheckBold } from "react-icons/pi";
 import { v4 as uuidv4 } from "uuid";
 import { useCollection } from "./local/useCollection";
 import { saveEncrypted } from "./local/storage";
+import { encryptionService, hashString } from "./local/encryption";
+import { toast } from "sonner";
 
-type Entry = {
+type EncryptedEntry = {
   _id: string;
-  content: string;
+  encryptedContent: string;
+  iv: string;
   createdAt: number;
   mood?: string | null;
   stickers?: string[];
   hash: string;
 };
+
+type Entry = EncryptedEntry & { content: string };
 
 function EntryList({
   entries,
@@ -138,8 +143,48 @@ function EntryDetail({
 }
 
 export function Journal() {
-  const { data: entries, setData } = useCollection<Entry>("journalEntries");
+  const { data: encryptedEntries, setData } = useCollection<EncryptedEntry>("journalEntries");
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function decryptEntries() {
+      if (!encryptionService.hasKey()) {
+        setEntries([]);
+        setSelectedId(null);
+        setError("Unlock the vault to view your journal entries.");
+        return;
+      }
+
+      try {
+        const decrypted = await Promise.all(
+          encryptedEntries.map(async (entry) => ({
+            ...entry,
+            content: await encryptionService.decryptString(entry.iv, entry.encryptedContent),
+          })),
+        );
+        if (!cancelled) {
+          setEntries(decrypted);
+          setError(null);
+        }
+      } catch (err) {
+        console.error("Failed to decrypt journal entries", err);
+        if (!cancelled) {
+          setEntries([]);
+          setError("Unable to decrypt journal entries. Unlock with your passphrase and try again.");
+        }
+      }
+    }
+
+    void decryptEntries();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [encryptedEntries]);
 
   useEffect(() => {
     if (entries.length > 0) {
@@ -149,44 +194,62 @@ export function Journal() {
     }
   }, [entries]);
 
-  const selectedEntry = entries.find((e) => e._id === selectedId) || null;
+  const selectedEntry = useMemo(() => entries.find((e) => e._id === selectedId) || null, [entries, selectedId]);
 
   async function handleNewEntry() {
-    const now = Date.now();
-    const id = uuidv4();
-    const content = "";
-    const hash = await hashString(content);
-    const entry = await saveEncrypted("journalEntries", {
-      id,
-      _id: id,
-      content,
-      createdAt: now,
-      mood: null,
-      stickers: [],
-      hash,
-    });
-    setData((prev) => {
-      const others = prev.filter((item) => item._id !== entry._id);
-      const next = [entry as Entry, ...others];
-      next.sort((a, b) => b.createdAt - a.createdAt);
-      return next;
-    });
-    setSelectedId(entry._id);
+    try {
+      const now = Date.now();
+      const id = uuidv4();
+      const hash = await hashString("");
+      const { iv, cipher } = await encryptionService.encryptString("");
+      const entry = await saveEncrypted("journalEntries", {
+        id,
+        _id: id,
+        encryptedContent: cipher,
+        iv,
+        createdAt: now,
+        mood: null,
+        stickers: [],
+        hash,
+      });
+      setData((prev) => {
+        const others = prev.filter((item) => item._id !== entry._id);
+        const next = [entry as EncryptedEntry, ...others];
+        next.sort((a, b) => b.createdAt - a.createdAt);
+        return next;
+      });
+      setSelectedId(entry._id);
+    } catch (err) {
+      console.error("Failed to create journal entry", err);
+      toast.error("Unlock the vault before creating entries.");
+    }
   }
 
   async function handleSave(content: string) {
     if (!selectedEntry) return;
-    const hash = await hashString(content);
-    const updated = await saveEncrypted("journalEntries", {
-      ...selectedEntry,
-      content,
-      hash,
-    });
-    setData((prev) => {
-      const next = prev.map((entry) => (entry._id === updated._id ? (updated as Entry) : entry));
-      next.sort((a, b) => b.createdAt - a.createdAt);
-      return next;
-    });
+    try {
+      const hash = await hashString(content);
+      const { iv, cipher } = await encryptionService.encryptString(content);
+      const updated = await saveEncrypted("journalEntries", {
+        id: selectedEntry._id,
+        _id: selectedEntry._id,
+        encryptedContent: cipher,
+        iv,
+        createdAt: selectedEntry.createdAt,
+        mood: selectedEntry.mood ?? null,
+        stickers: selectedEntry.stickers ?? [],
+        hash,
+      });
+      setData((prev) => {
+        const next = prev.map((entry) => (entry._id === updated._id ? (updated as EncryptedEntry) : entry));
+        next.sort((a, b) => b.createdAt - a.createdAt);
+        return next;
+      });
+      toast.success("Journal entry updated.");
+    } catch (err) {
+      console.error("Failed to save journal entry", err);
+      toast.error("Unlock the vault before saving entries.");
+    }
   }
 
   return (
@@ -198,16 +261,12 @@ export function Journal() {
         onNew={handleNewEntry}
       />
       <div className="flex-1 bg-white/10 rounded-2xl shadow-xl p-6 flex flex-col">
-        <EntryDetail entry={selectedEntry} onSave={handleSave} />
+        {error ? (
+          <div className="flex-1 flex items-center justify-center text-white/70 text-center">{error}</div>
+        ) : (
+          <EntryDetail entry={selectedEntry} onSave={handleSave} />
+        )}
       </div>
     </div>
   );
-}
-
-async function hashString(str: string) {
-  const enc = new TextEncoder().encode(str);
-  const buf = await crypto.subtle.digest("SHA-256", enc);
-  return Array.from(new Uint8Array(buf))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
 }

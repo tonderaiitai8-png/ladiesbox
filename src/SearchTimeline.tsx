@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { PiMagnifyingGlassBold, PiCalendarBlankBold, PiTagBold } from "react-icons/pi";
 import { useCollection } from "./local/useCollection";
+import { encryptionService } from "./local/encryption";
 
 type Chip = { type: "date" | "type" | "tag"; value: string };
 
@@ -13,18 +14,70 @@ type TimelineItem = {
   _type: "photo" | "journal" | "evidence";
 };
 
+type EncryptedJournal = {
+  _id: string;
+  createdAt: number;
+  encryptedContent: string;
+  iv: string;
+  stickers?: string[];
+  hash: string;
+};
+
 export function SearchTimeline() {
   const { data: photos } = useCollection<TimelineItem>("photos");
-  const { data: journal } = useCollection<TimelineItem>("journalEntries");
+  const { data: encryptedJournal } = useCollection<EncryptedJournal>("journalEntries");
   const { data: evidence } = useCollection<TimelineItem>("evidence");
   const [query, setQuery] = useState("");
   const [chips, setChips] = useState<Chip[]>([]);
   const [results, setResults] = useState<TimelineItem[]>([]);
+  const [journal, setJournal] = useState<TimelineItem[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function decryptJournal() {
+      if (!encryptionService.hasKey()) {
+        setJournal([]);
+        setError("Unlock the vault to search journal entries.");
+        return;
+      }
+
+      try {
+        const decrypted = await Promise.all(
+          encryptedJournal.map(async (entry) => ({
+            _id: entry._id,
+            createdAt: entry.createdAt,
+            content: await encryptionService.decryptString(entry.iv, entry.encryptedContent),
+            stickers: entry.stickers,
+            hash: entry.hash,
+            _type: "journal" as const,
+          })),
+        );
+        if (!cancelled) {
+          setJournal(decrypted);
+          setError(null);
+        }
+      } catch (err) {
+        console.error("Failed to decrypt journal entries for search", err);
+        if (!cancelled) {
+          setJournal([]);
+          setError("Unable to decrypt journal entries. Unlock with your passphrase.");
+        }
+      }
+    }
+
+    void decryptJournal();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [encryptedJournal]);
 
   const allData = useMemo(
     () => [
       ...photos.map((p) => ({ ...p, _type: "photo" as const })),
-      ...journal.map((j) => ({ ...j, _type: "journal" as const })),
+      ...journal,
       ...evidence.map((e) => ({ ...e, _type: "evidence" as const })),
     ],
     [photos, journal, evidence],
@@ -105,6 +158,7 @@ export function SearchTimeline() {
           </span>
         ))}
       </div>
+      {error && <div className="text-xs text-pink-200">{error}</div>}
       <ul className="timeline">
         {results.length === 0 ? (
           <div className="text-white/70 text-center">No results.</div>

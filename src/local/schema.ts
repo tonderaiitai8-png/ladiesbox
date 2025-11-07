@@ -14,14 +14,16 @@ export type PhotoRecord = {
   tags: string[];
   faces: string[];
   createdAt: number;
-  encryptedBlob: ArrayBuffer;
+  encryptedBlob: string;
+  iv: string;
   hash: string;
 };
 
 export type JournalEntryRecord = {
   id: string;
   _id?: string;
-  content: string;
+  encryptedContent: string;
+  iv: string;
   mood?: string | null;
   stickers?: string[];
   createdAt: number;
@@ -33,7 +35,8 @@ export type EvidenceRecord = {
   _id?: string;
   type: string;
   name: string;
-  encryptedBlob: ArrayBuffer;
+  encryptedBlob: string;
+  iv: string;
   createdAt: number;
   tamperHash: string;
   hidden: boolean;

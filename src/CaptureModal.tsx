@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import { toast } from "sonner";
 import { saveEncrypted } from "./local/storage";
-import { encryptionService } from "./local/encryption";
+import { encryptionService, bytesToBase64, hashString } from "./local/encryption";
 import { v4 as uuidv4 } from "uuid";
 
 export function CaptureModal({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
@@ -21,14 +21,15 @@ export function CaptureModal({ open, onClose, onSaved }: { open: boolean; onClos
     setSaving(true);
     try {
       const arrayBuffer = await file.arrayBuffer();
-      const { cipher } = await encryptionService.encrypt(arrayBuffer);
+      const { cipher, iv } = await encryptionService.encrypt(arrayBuffer);
       const id = uuidv4();
       await saveEncrypted("photos", {
         id,
         _id: id,
         name: file.name,
         createdAt: Date.now(),
-        encryptedBlob: cipher,
+        encryptedBlob: bytesToBase64(cipher),
+        iv: bytesToBase64(iv),
         tags: [],
         faces: [],
         hash: await hash(arrayBuffer),
@@ -49,17 +50,17 @@ export function CaptureModal({ open, onClose, onSaved }: { open: boolean; onClos
     if (!journalText) return;
     setSaving(true);
     try {
-      const enc = new TextEncoder().encode(journalText);
-      const { cipher } = await encryptionService.encrypt(enc.buffer);
+      const { cipher, iv } = await encryptionService.encryptString(journalText);
       const id = uuidv4();
       await saveEncrypted("journalEntries", {
         id,
         _id: id,
-        content: journalText,
+        encryptedContent: cipher,
+        iv,
         createdAt: Date.now(),
         mood: null,
         stickers: [],
-        hash: await hash(enc.buffer),
+        hash: await hashString(journalText),
       });
       toast.success("Journal entry secured locally.");
       onSaved();
@@ -78,7 +79,7 @@ export function CaptureModal({ open, onClose, onSaved }: { open: boolean; onClos
     setSaving(true);
     try {
       const arrayBuffer = await evidenceFile.arrayBuffer();
-      const { cipher } = await encryptionService.encrypt(arrayBuffer);
+      const { cipher, iv } = await encryptionService.encrypt(arrayBuffer);
       const id = uuidv4();
       await saveEncrypted("evidence", {
         id,
@@ -86,7 +87,8 @@ export function CaptureModal({ open, onClose, onSaved }: { open: boolean; onClos
         name: evidenceFile.name,
         type: evidenceFile.type || "file",
         createdAt: Date.now(),
-        encryptedBlob: cipher,
+        encryptedBlob: bytesToBase64(cipher),
+        iv: bytesToBase64(iv),
         tamperHash: await hash(arrayBuffer),
         hidden: false,
       });

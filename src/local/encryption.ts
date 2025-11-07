@@ -21,6 +21,28 @@ function parseSalt(raw: string): Uint8Array {
   return new Uint8Array(parts);
 }
 
+export function bytesToBase64(data: ArrayBuffer | Uint8Array): string {
+  const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : data;
+  let binary = "";
+  for (let i = 0; i < bytes.byteLength; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+export function base64ToUint8Array(encoded: string): Uint8Array {
+  const binary = atob(encoded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+export function base64ToArrayBuffer(encoded: string): ArrayBuffer {
+  return base64ToUint8Array(encoded).buffer;
+}
+
 export async function hashString(value: string): Promise<string> {
   const encoded = new TextEncoder().encode(value);
   const digest = await crypto.subtle.digest("SHA-256", encoded);
@@ -63,6 +85,10 @@ export class EncryptionService {
     this.key = null;
   }
 
+  hasKey() {
+    return this.key !== null;
+  }
+
   async encrypt(data: ArrayBuffer): Promise<{ iv: Uint8Array; cipher: ArrayBuffer }> {
     if (!this.key) throw new Error("Key not set");
     const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -81,6 +107,19 @@ export class EncryptionService {
       this.key,
       cipher,
     );
+  }
+
+  async encryptString(value: string): Promise<{ iv: string; cipher: string }> {
+    const encoded = new TextEncoder().encode(value);
+    const { iv, cipher } = await this.encrypt(encoded.buffer);
+    return { iv: bytesToBase64(iv), cipher: bytesToBase64(cipher) };
+  }
+
+  async decryptString(ivBase64: string, cipherBase64: string): Promise<string> {
+    const iv = base64ToUint8Array(ivBase64);
+    const cipher = base64ToArrayBuffer(cipherBase64);
+    const buffer = await this.decrypt(iv, cipher);
+    return new TextDecoder().decode(buffer);
   }
 }
 
