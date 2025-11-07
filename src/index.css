@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-light: #fff;
+  --color-dark: #1a1026;
+  --primary-gradient: linear-gradient(135deg, #3a0ca3 0%, #a21caf 100%);
+  --accent-glow: 0 0 32px #a21caf55;
+  --glass-bg: rgba(34, 18, 51, 0.7);
+  --motion-duration: 0.22s;
+  --motion-ease: cubic-bezier(.4,2,.6,1);
+  --shadow-glassy: 0 4px 32px #a21caf33;
+  --shadow-tile: 0 2px 12px #a21caf22;
+  --chip-bg: #fff2;
+  --chip-selected-bg: #a21caf;
+  --chip-selected-color: #fff;
+}
+
+body {
+  font-family: 'Inter', 'Spotify Circular', 'Arial Rounded MT Bold', Arial, sans-serif;
+  color: var(--color-light);
+  background: var(--primary-gradient);
+  min-height: 100vh;
+}
+
+.glassy-tile {
+  backdrop-filter: blur(12px) saturate(1.2);
+  background: var(--glass-bg);
+  box-shadow: var(--shadow-glassy);
+  border: 1.5px solid #fff2;
+  transition: box-shadow var(--motion-duration) var(--motion-ease), transform 0.15s var(--motion-ease);
+}
+
+.input {
+  @apply w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:border-pink-800 focus:ring-1 focus:ring-pink-800 outline-none transition-shadow shadow-sm hover:shadow;
+  color: #1a1026;
+}
+
+.button {
+  @apply px-4 py-3 rounded-xl font-semibold shadow-sm transition-colors;
+}
+
+.chip {
+  @apply px-3 py-1 rounded-full text-xs font-semibold bg-[var(--chip-bg)] text-white border border-white/20 cursor-pointer transition;
+  margin-bottom: 2px;
+}
+.chip-selected {
+  @apply px-3 py-1 rounded-full text-xs font-semibold bg-[var(--chip-selected-bg)] text-[var(--chip-selected-color)] border border-white/20 cursor-pointer;
+  margin-bottom: 2px;
+}
+
+.timeline {
+  @apply flex flex-col gap-2 mt-4;
+  position: relative;
+  padding-left: 18px;
+}
+.timeline-item {
+  @apply flex items-start gap-2;
+  position: relative;
+}
+.timeline-dot {
+  width: 10px;
+  height: 10px;
+  background: #a21caf;
+  border-radius: 50%;
+  margin-top: 7px;
+  flex-shrink: 0;
+  box-shadow: 0 0 8px #a21caf88;
+}
+.timeline-content {
+  @apply bg-white/10 rounded-xl px-4 py-2;
+  box-shadow: var(--shadow-tile);
+  min-width: 0;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  background: #2d1436;
+}
+::-webkit-scrollbar-thumb {
+  background: #a21caf88;
+  border-radius: 8px;
+}
