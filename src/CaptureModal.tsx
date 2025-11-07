@@ -18,6 +18,10 @@ export function CaptureModal({ open, onClose, onSaved }: { open: boolean; onClos
   async function handlePhotoImport(e: React.FormEvent) {
     e.preventDefault();
     if (!file) return;
+    if (!encryptionService.hasKey()) {
+      toast.error("Unlock the vault with your passphrase before capturing.");
+      return;
+    }
     setSaving(true);
     try {
       const arrayBuffer = await file.arrayBuffer();
@@ -48,6 +52,10 @@ export function CaptureModal({ open, onClose, onSaved }: { open: boolean; onClos
   async function handleJournalSave(e: React.FormEvent) {
     e.preventDefault();
     if (!journalText) return;
+    if (!encryptionService.hasKey()) {
+      toast.error("Unlock the vault with your passphrase before saving.");
+      return;
+    }
     setSaving(true);
     try {
       const { cipher, iv } = await encryptionService.encryptString(journalText);
@@ -76,6 +84,10 @@ export function CaptureModal({ open, onClose, onSaved }: { open: boolean; onClos
   async function handleEvidenceImport(e: React.FormEvent) {
     e.preventDefault();
     if (!evidenceFile) return;
+    if (!encryptionService.hasKey()) {
+      toast.error("Unlock the vault with your passphrase before capturing.");
+      return;
+    }
     setSaving(true);
     try {
       const arrayBuffer = await evidenceFile.arrayBuffer();

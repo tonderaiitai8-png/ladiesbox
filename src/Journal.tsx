@@ -197,6 +197,10 @@ export function Journal() {
   const selectedEntry = useMemo(() => entries.find((e) => e._id === selectedId) || null, [entries, selectedId]);
 
   async function handleNewEntry() {
+    if (!encryptionService.hasKey()) {
+      toast.error("Unlock the vault before creating entries.");
+      return;
+    }
     try {
       const now = Date.now();
       const id = uuidv4();
@@ -227,6 +231,10 @@ export function Journal() {
 
   async function handleSave(content: string) {
     if (!selectedEntry) return;
+    if (!encryptionService.hasKey()) {
+      toast.error("Unlock the vault before saving entries.");
+      return;
+    }
     try {
       const hash = await hashString(content);
       const { iv, cipher } = await encryptionService.encryptString(content);

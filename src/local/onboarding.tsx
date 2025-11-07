@@ -15,7 +15,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
       setError("Passphrase must be at least 8 characters.");
       return;
     }
-    await encryptionService.setPassphrase(passphrase);
+    await encryptionService.reset(passphrase);
     setStep("pin");
     setError("");
   }

@@ -2,23 +2,30 @@
  * Local encryption/decryption using WebCrypto.
  * All data is encrypted at rest with a key derived from passphrase or biometrics.
  */
-function ensureSalt(): string {
-  let salt = window.localStorage.getItem("encryption_salt");
+const SALT_STORAGE_KEY = "encryption_salt";
+
+function ensureSalt(forceNew = false): string {
+  if (forceNew) {
+    window.localStorage.removeItem(SALT_STORAGE_KEY);
+  }
+
+  let salt = window.localStorage.getItem(SALT_STORAGE_KEY);
   if (!salt) {
     const bytes = crypto.getRandomValues(new Uint8Array(16));
-    salt = Array.from(bytes).join(",");
-    window.localStorage.setItem("encryption_salt", salt);
+    salt = bytesToBase64(bytes);
+    window.localStorage.setItem(SALT_STORAGE_KEY, salt);
   }
+
   return salt;
 }
 
 function parseSalt(raw: string): Uint8Array {
-  const parts = raw.split(",").map((value) => Number.parseInt(value, 10));
-  if (parts.some((value) => Number.isNaN(value))) {
-    window.localStorage.removeItem("encryption_salt");
-    return parseSalt(ensureSalt());
+  try {
+    return base64ToUint8Array(raw);
+  } catch (error) {
+    console.warn("Invalid encryption salt detected, regenerating.", error);
+    return base64ToUint8Array(ensureSalt(true));
   }
-  return new Uint8Array(parts);
 }
 
 export function bytesToBase64(data: ArrayBuffer | Uint8Array): string {
@@ -54,8 +61,8 @@ export async function hashString(value: string): Promise<string> {
 export class EncryptionService {
   private key: CryptoKey | null = null;
 
-  private async deriveKey(passphrase: string): Promise<CryptoKey> {
-    const saltBytes = parseSalt(ensureSalt());
+  private async deriveKey(passphrase: string, saltRaw: string): Promise<CryptoKey> {
+    const saltBytes = parseSalt(saltRaw);
     const keyMaterial = await crypto.subtle.importKey(
       "raw",
       new TextEncoder().encode(passphrase),
@@ -77,8 +84,9 @@ export class EncryptionService {
     );
   }
 
-  async setPassphrase(passphrase: string) {
-    this.key = await this.deriveKey(passphrase);
+  async setPassphrase(passphrase: string, options: { resetSalt?: boolean } = {}) {
+    const saltRaw = ensureSalt(options.resetSalt ?? false);
+    this.key = await this.deriveKey(passphrase, saltRaw);
   }
 
   clearKey() {
@@ -120,6 +128,10 @@ export class EncryptionService {
     const cipher = base64ToArrayBuffer(cipherBase64);
     const buffer = await this.decrypt(iv, cipher);
     return new TextDecoder().decode(buffer);
+  }
+
+  async reset(passphrase: string) {
+    await this.setPassphrase(passphrase, { resetSalt: true });
   }
 }
 
