@@ -3,10 +3,9 @@
  * All blobs are encrypted before storage.
  */
 import { openDB, IDBPDatabase } from "idb";
-import { encryptionService } from "./encryption";
 import { schema } from "./schema";
 
-type TableName = keyof typeof schema;
+export type TableName = keyof typeof schema;
 
 let dbPromise: Promise<IDBPDatabase<any>> | null = null;
 
@@ -28,15 +27,25 @@ export function getDB() {
 // Example: Save encrypted photo
 export async function saveEncrypted(table: TableName, obj: any) {
   const db = await getDB();
-  await db.put(table, obj);
+  const id: string = obj.id ?? obj._id ?? crypto.randomUUID();
+  const record = { ...obj, id, _id: obj._id ?? id };
+  await db.put(table, record);
+  return record;
 }
 
 export async function getAll(table: TableName) {
   const db = await getDB();
-  return db.getAll(table);
+  const records = await db.getAll(table);
+  return records.map((record: any) => {
+    const id: string = record._id ?? record.id ?? crypto.randomUUID();
+    return { ...record, id, _id: record._id ?? id };
+  });
 }
 
 export async function getById(table: TableName, id: string) {
   const db = await getDB();
-  return db.get(table, id);
+  const record = await db.get(table, id);
+  if (!record) return null;
+  const recordId: string = record._id ?? record.id ?? id;
+  return { ...record, id: recordId, _id: record._id ?? recordId };
 }

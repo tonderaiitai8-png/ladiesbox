@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { PiNotebookFill, PiPlusBold, PiPencilSimple, PiCheckBold } from "react-icons/pi";
 import { v4 as uuidv4 } from "uuid";
-import { useQuery, useMutation } from "convex/react";
-import { api } from "../convex/_generated/api";
+import { useCollection } from "./local/useCollection";
+import { saveEncrypted } from "./local/storage";
 
 type Entry = {
   _id: string;
@@ -138,48 +138,55 @@ function EntryDetail({
 }
 
 export function Journal() {
-  const entries = useQuery(api.journalEntries.list) || [];
+  const { data: entries, setData } = useCollection<Entry>("journalEntries");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const addEntry = useMutation(api.journalEntries.add);
-  const updateEntry = useMutation(api.journalEntries.update);
 
   useEffect(() => {
-    if (entries.length > 0 && !selectedId) {
-      setSelectedId(entries[0]._id);
+    if (entries.length > 0) {
+      setSelectedId((current) => current ?? entries[0]._id);
+    } else {
+      setSelectedId(null);
     }
-  }, [entries, selectedId]);
+  }, [entries]);
 
   const selectedEntry = entries.find((e) => e._id === selectedId) || null;
 
   async function handleNewEntry() {
     const now = Date.now();
+    const id = uuidv4();
     const content = "";
     const hash = await hashString(content);
-    await addEntry({
+    const entry = await saveEncrypted("journalEntries", {
+      id,
+      _id: id,
       content,
       createdAt: now,
       mood: null,
       stickers: [],
       hash,
     });
+    setData((prev) => {
+      const others = prev.filter((item) => item._id !== entry._id);
+      const next = [entry as Entry, ...others];
+      next.sort((a, b) => b.createdAt - a.createdAt);
+      return next;
+    });
+    setSelectedId(entry._id);
   }
 
   async function handleSave(content: string) {
     if (!selectedEntry) return;
     const hash = await hashString(content);
-    await updateEntry({
-      id: selectedEntry._id,
+    const updated = await saveEncrypted("journalEntries", {
+      ...selectedEntry,
       content,
       hash,
     });
-  }
-
-  async function hashString(str: string) {
-    const enc = new TextEncoder().encode(str);
-    const buf = await crypto.subtle.digest("SHA-256", enc);
-    return Array.from(new Uint8Array(buf))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
+    setData((prev) => {
+      const next = prev.map((entry) => (entry._id === updated._id ? (updated as Entry) : entry));
+      next.sort((a, b) => b.createdAt - a.createdAt);
+      return next;
+    });
   }
 
   return (
@@ -195,4 +202,12 @@ export function Journal() {
       </div>
     </div>
   );
+}
+
+async function hashString(str: string) {
+  const enc = new TextEncoder().encode(str);
+  const buf = await crypto.subtle.digest("SHA-256", enc);
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
